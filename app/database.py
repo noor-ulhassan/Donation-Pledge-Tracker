@@ -2,7 +2,6 @@
 
 import os
 import sqlite3
-from datetime import date
 from pathlib import Path
 
 # The user's own folder, because an installed app may not write to its program folder.
@@ -52,11 +51,11 @@ def create_table():
     )
 
 
-def add_pledge(donor, campaign, amount):
-    """Save a new pledge with today's date and return its ID."""
+def add_pledge(donor, campaign, amount, pledge_date):
+    """Save a new active pledge and return its ID."""
     return change_data(
         "INSERT INTO pledges (donor, campaign, amount, pledge_date, status) VALUES (?, ?, ?, ?, ?)",
-        (donor, campaign, amount, date.today().isoformat(), "Active"),
+        (donor, campaign, amount, pledge_date, "Active"),
     )
 
 
@@ -73,6 +72,11 @@ def get_pledge(pledge_id):
 def find_pledges(donor):
     """Return pledges whose donor name contains the given text."""
     return read_data("SELECT * FROM pledges WHERE donor LIKE ? ORDER BY id", (f"%{donor}%",))
+
+
+def get_campaigns():
+    """Return each campaign name once."""
+    return [row["campaign"] for row in read_data("SELECT DISTINCT campaign FROM pledges ORDER BY campaign")]
 
 
 def update_pledge(pledge_id, donor, campaign, amount):

@@ -3,6 +3,7 @@
 from tkinter import messagebox, ttk
 
 import database
+import logic
 
 
 class PledgesScreen(ttk.Frame):
@@ -30,8 +31,8 @@ class PledgesScreen(ttk.Frame):
         self.donor_entry.grid(row=0, column=1, padx=10)
 
         ttk.Label(form, text="Campaign").grid(row=1, column=0, sticky="w", pady=3)
-        self.campaign_entry = ttk.Entry(form, width=35)
-        self.campaign_entry.grid(row=1, column=1, padx=10)
+        self.campaign_box = ttk.Combobox(form, width=32)  # choose a saved campaign or type a new one
+        self.campaign_box.grid(row=1, column=1, padx=10)
 
         ttk.Label(form, text="Amount promised (Rs)").grid(row=2, column=0, sticky="w", pady=3)
         self.amount_entry = ttk.Entry(form, width=35)
@@ -64,7 +65,10 @@ class PledgesScreen(ttk.Frame):
         self.table.pack(fill="both", expand=True, pady=(5, 0))
 
     def show_message(self, text):
-        self.message.config(text=text)
+        self.message.config(text=text, foreground="black")
+
+    def show_error(self, text):
+        self.message.config(text=text, foreground="red")
 
     def show_rows(self, pledges):
         """Empty the table and fill it with the given pledges."""
@@ -86,17 +90,13 @@ class PledgesScreen(ttk.Frame):
 
     def fill_form(self, donor="", campaign="", amount=""):
         """Put values in the three boxes. With no values, this clears them."""
-        boxes = (self.donor_entry, self.campaign_entry, self.amount_entry)
+        boxes = (self.donor_entry, self.campaign_box, self.amount_entry)
         for box, value in zip(boxes, (donor, campaign, amount)):
             box.delete(0, "end")
             box.insert(0, value)
 
     def read_form(self):
-        # TODO: check the input before it is saved.
-        donor = self.donor_entry.get().strip()
-        campaign = self.campaign_entry.get().strip()
-        amount = int(self.amount_entry.get())
-        return donor, campaign, amount
+        return self.donor_entry.get(), self.campaign_box.get(), self.amount_entry.get()
 
     def selected_id(self):
         """Return the ID of the selected row, or None if no row is selected."""
@@ -105,6 +105,7 @@ class PledgesScreen(ttk.Frame):
 
     def refresh(self):
         self.fill_form()
+        self.campaign_box["values"] = database.get_campaigns()
         self.show_rows(database.get_all_pledges())
 
     # Each method below runs when the user clicks a button or a table row.
@@ -116,15 +117,18 @@ class PledgesScreen(ttk.Frame):
             self.fill_form(pledge["donor"], pledge["campaign"], pledge["amount"])
 
     def add_clicked(self):
-        donor, campaign, amount = self.read_form()
-        pledge_id = database.add_pledge(donor, campaign, amount)
+        try:
+            pledge_id = logic.save_pledge(*self.read_form())
+        except ValueError as error:
+            self.show_error(error)
+            return
         self.refresh()
         self.show_message(f"Pledge {pledge_id} saved.")
 
     def find_clicked(self):
         donor = self.donor_entry.get().strip()
         if donor == "":
-            self.show_message("Type a donor name first. To see every pledge, click Show all.")
+            self.show_error("Type a donor name first. To see every pledge, click Show all.")
             return
         pledges = database.find_pledges(donor)
         self.show_rows(pledges)
@@ -137,17 +141,20 @@ class PledgesScreen(ttk.Frame):
     def edit_clicked(self):
         pledge_id = self.selected_id()
         if pledge_id is None:
-            self.show_message("Select a pledge in the table first.")
+            self.show_error("Select a pledge in the table first.")
             return
-        donor, campaign, amount = self.read_form()
-        database.update_pledge(pledge_id, donor, campaign, amount)
+        try:
+            logic.change_pledge(pledge_id, *self.read_form())
+        except ValueError as error:
+            self.show_error(error)
+            return
         self.refresh()
         self.show_message(f"Pledge {pledge_id} updated.")
 
     def cancel_clicked(self):
         pledge_id = self.selected_id()
         if pledge_id is None:
-            self.show_message("Select a pledge in the table first.")
+            self.show_error("Select a pledge in the table first.")
             return
         if messagebox.askyesno("Cancel pledge", f"Cancel pledge {pledge_id}?"):
             database.cancel_pledge(pledge_id)
