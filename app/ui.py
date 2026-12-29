@@ -16,7 +16,7 @@ class MainWindow(tk.Tk):
         super().__init__()
         self.title("Donation Pledge Tracker")
         self.iconbitmap(files.ICON_FILE)
-        self.geometry("900x620")
+        self.geometry("900x620+50+20")  # width x height + left + top
         self.minsize(850, 560)
 
         menu = ttk.Frame(self, padding=10)
