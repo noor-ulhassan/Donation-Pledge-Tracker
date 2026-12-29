@@ -61,4 +61,5 @@ def record_payment(pledge_id, amount_text):
         return f"Flagged for review. The balance is only Rs {pledge['balance']:,} and has not changed."
 
     database.add_payment(pledge_id, amount, str(date.today()), "Accepted")
-    return f"{pledge['donor']} paid Rs {amount:,}. Balance left: Rs {pledge['balance'] - amount:,}."
+    balance_left = pledge["balance"] - amount
+    return f"{pledge['donor']} paid Rs {amount:,}. Balance left: Rs {balance_left:,}."

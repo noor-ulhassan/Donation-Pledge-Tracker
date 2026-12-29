@@ -32,18 +32,17 @@ class PledgesScreen(ttk.Frame):
         ttk.Button(buttons, text="Save changes", command=self.change).pack(side="left")
         ttk.Button(buttons, text="Cancel pledge", command=self.cancel).pack(side="left")
 
-        self.table = make_table(
-            self, ["ID", "Donor", "Campaign", "Promised", "Received", "Balance", "Date", "Status"]
-        )
+        headings = ["ID", "Donor", "Campaign", "Promised", "Received", "Balance", "Date", "Status"]
+        self.table = make_table(self, headings)
         self.table.bind("<<TreeviewSelect>>", self.row_clicked)
         self.show_all()
 
     def show_pledges(self, pledges):
-        fill_table(self.table, [
-            (p["id"], p["donor"], p["campaign"], p["amount"], p["received"], p["balance"],
-             p["pledge_date"], p["status"])
-            for p in pledges
-        ])
+        rows = []
+        for p in pledges:
+            rows.append([p["id"], p["donor"], p["campaign"], p["amount"], p["received"],
+                         p["balance"], p["pledge_date"], p["status"]])
+        fill_table(self.table, rows)
 
     def show_all(self):
         """Clear the boxes and show every pledge."""

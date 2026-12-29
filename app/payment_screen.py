@@ -34,14 +34,16 @@ class PaymentScreen(ttk.Frame):
         """Clear the boxes, then show the latest pledges and payments."""
         self.pledge.set("")
         self.amount.set("")
-        self.pledge_box["values"] = [
-            f"{p['id']} - {p['donor']}, {p['campaign']}, balance {p['balance']}, {p['status']}"
-            for p in database.get_pledges()
-        ]
-        fill_table(self.table, [
-            (p["id"], p["donor"], p["campaign"], p["amount"], p["payment_date"], p["status"])
-            for p in database.get_payments()
-        ])
+
+        choices = []
+        for p in database.get_pledges():
+            choices.append(f"{p['id']} - {p['donor']}, {p['campaign']}, balance {p['balance']}, {p['status']}")
+        self.pledge_box["values"] = choices
+
+        rows = []
+        for p in database.get_payments():
+            rows.append([p["id"], p["donor"], p["campaign"], p["amount"], p["payment_date"], p["status"]])
+        fill_table(self.table, rows)
 
     def save(self):
         try:

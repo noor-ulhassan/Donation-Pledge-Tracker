@@ -14,7 +14,12 @@ class ReportsScreen(ttk.Frame):
     def __init__(self, parent):
         super().__init__(parent)
         self.campaign = tk.StringVar(value="All")
-        campaigns = sorted({pledge["campaign"] for pledge in database.get_pledges()})
+
+        campaigns = []
+        for pledge in database.get_pledges():
+            if pledge["campaign"] not in campaigns:
+                campaigns.append(pledge["campaign"])
+        campaigns.sort()
 
         top = ttk.Frame(self)
         top.pack(anchor="w", pady=10)
@@ -35,10 +40,12 @@ class ReportsScreen(ttk.Frame):
         """Show the totals and the chart for the chosen campaign."""
         self.summary = reports.get_summary(self.campaign.get())
         median = reports.get_median_payment(self.campaign.get())
-        total = self.summary.sum()
+        promised = self.summary["amount"].sum()
+        received = self.summary["received"].sum()
+        balance = self.summary["balance"].sum()
         self.totals["text"] = (
-            f"Promised: Rs {total['amount']:,}    Received: Rs {total['received']:,}    "
-            f"Balance: Rs {total['balance']:,}    Median payment: Rs {median:,.0f}"
+            f"Promised: Rs {promised:,}    Received: Rs {received:,}    "
+            f"Balance: Rs {balance:,}    Median payment: Rs {median:,.0f}"
         )
         reports.draw_chart(self.figure, self.summary)
         self.canvas.draw()

@@ -1,17 +1,19 @@
 """Loads the fictional records from the sample_data folder."""
 
 import csv
+import os
 import sys
-from pathlib import Path
 
 import database
 
-# The installed app keeps its files in sys._MEIPASS. The source code keeps them beside "app".
-PROJECT_FOLDER = Path(getattr(sys, "_MEIPASS", Path(__file__).parent.parent))
+if hasattr(sys, "_MEIPASS"):  # the installed app keeps its files here
+    PROJECT_FOLDER = sys._MEIPASS
+else:  # the source code: one folder above "app"
+    PROJECT_FOLDER = os.path.join(os.path.dirname(__file__), "..")
 
 
 def read_csv(name):
-    with open(PROJECT_FOLDER / "sample_data" / name) as file:
+    with open(os.path.join(PROJECT_FOLDER, "sample_data", name)) as file:
         return list(csv.DictReader(file))
 
 

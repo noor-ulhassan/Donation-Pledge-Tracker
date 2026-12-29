@@ -8,9 +8,8 @@ import database
 
 def get_summary(campaign):
     """Return promised, received and balance for each campaign."""
-    pledges = pd.DataFrame(
-        database.get_pledges(), columns=["campaign", "amount", "received", "balance", "status"]
-    )
+    columns = ["campaign", "amount", "received", "balance", "status"]
+    pledges = pd.DataFrame(database.get_pledges(), columns=columns)
     pledges = pledges[pledges["status"] == "Active"]
     if campaign != "All":
         pledges = pledges[pledges["campaign"] == campaign]

@@ -14,7 +14,8 @@ def make_table(parent, headings):
 
 def fill_table(table, rows):
     """Replace all rows. The first value of each row is its ID."""
-    table.delete(*table.get_children())
+    for old_row in table.get_children():
+        table.delete(old_row)
     for row in rows:
         table.insert("", "end", iid=row[0], values=row)
 
