@@ -1,184 +1,101 @@
-"""The Pledges screen: add, find, edit and cancel pledges (T1, T2)."""
+"""The Pledges screen: add, find, change, cancel and reactivate pledges."""
 
+import tkinter as tk
 from tkinter import messagebox, ttk
 
 import database
 import logic
+from table import fill_table, get_selected_id, make_table
 
 
 class PledgesScreen(ttk.Frame):
-    """Form, buttons and table for pledges."""
-
     def __init__(self, parent):
-        super().__init__(parent, padding=15)
+        super().__init__(parent)
+        self.donor = tk.StringVar()
+        self.campaign = tk.StringVar()
+        self.amount = tk.StringVar()
 
-        ttk.Label(self, text="Pledges", font=("Segoe UI", 16)).pack(anchor="w")
-        self.build_form()
-        self.build_buttons()
-
-        self.message = ttk.Label(self, text="")
-        self.message.pack(anchor="w", pady=5)
-
-        self.build_table()
-        self.refresh()
-
-    def build_form(self):
         form = ttk.Frame(self)
         form.pack(anchor="w", pady=10)
+        ttk.Label(form, text="Donor name").grid(row=0, column=0, sticky="w")
+        ttk.Entry(form, textvariable=self.donor, width=40).grid(row=0, column=1, padx=10, pady=3)
+        ttk.Label(form, text="Campaign").grid(row=1, column=0, sticky="w")
+        ttk.Entry(form, textvariable=self.campaign, width=40).grid(row=1, column=1, padx=10, pady=3)
+        ttk.Label(form, text="Amount promised (Rs)").grid(row=2, column=0, sticky="w")
+        ttk.Entry(form, textvariable=self.amount, width=40).grid(row=2, column=1, padx=10, pady=3)
 
-        ttk.Label(form, text="Donor name").grid(row=0, column=0, sticky="w", pady=3)
-        self.donor_entry = ttk.Entry(form, width=35)
-        self.donor_entry.grid(row=0, column=1, padx=10)
-
-        ttk.Label(form, text="Campaign").grid(row=1, column=0, sticky="w", pady=3)
-        self.campaign_box = ttk.Combobox(form, width=32)  # choose a saved campaign or type a new one
-        self.campaign_box.grid(row=1, column=1, padx=10)
-
-        ttk.Label(form, text="Amount promised (Rs)").grid(row=2, column=0, sticky="w", pady=3)
-        self.amount_entry = ttk.Entry(form, width=35)
-        self.amount_entry.grid(row=2, column=1, padx=10)
-
-    def build_buttons(self):
         buttons = ttk.Frame(self)
         buttons.pack(anchor="w")
-        ttk.Button(buttons, text="Add pledge", command=self.add_clicked).pack(side="left", padx=(0, 5))
-        ttk.Button(buttons, text="Find donor", command=self.find_clicked).pack(side="left", padx=5)
-        ttk.Button(buttons, text="Show all", command=self.show_all_clicked).pack(side="left", padx=5)
-        ttk.Button(buttons, text="Save changes", command=self.edit_clicked).pack(side="left", padx=5)
-        ttk.Button(buttons, text="Cancel pledge", command=self.cancel_clicked).pack(side="left", padx=5)
-        ttk.Button(buttons, text="Reactivate", command=self.reactivate_clicked).pack(side="left", padx=5)
+        ttk.Button(buttons, text="Add pledge", command=self.add).pack(side="left")
+        ttk.Button(buttons, text="Find donor", command=self.find).pack(side="left")
+        ttk.Button(buttons, text="Show all", command=self.show_all).pack(side="left")
+        ttk.Button(buttons, text="Save changes", command=self.change).pack(side="left")
+        ttk.Button(buttons, text="Cancel pledge", command=self.cancel).pack(side="left")
+        ttk.Button(buttons, text="Reactivate", command=self.reactivate).pack(side="left")
 
-    def build_table(self):
-        headings = {
-            "id": "ID",
-            "donor": "Donor",
-            "campaign": "Campaign",
-            "amount": "Promised (Rs)",
-            "received": "Received (Rs)",
-            "balance": "Balance (Rs)",
-            "date": "Date",
-            "status": "Status",
-        }
-        self.table = ttk.Treeview(self, columns=list(headings), show="headings", selectmode="browse")
-        for column, heading in headings.items():
-            self.table.heading(column, text=heading, anchor="w")
-            self.table.column(column, width=105)
-        self.table.column("id", width=50, stretch=False)
-        self.table.bind("<<TreeviewSelect>>", self.row_selected)
-        self.table.pack(fill="both", expand=True, pady=(5, 0))
+        self.table = make_table(
+            self, ["ID", "Donor", "Campaign", "Promised", "Received", "Balance", "Date", "Status"]
+        )
+        self.table.bind("<<TreeviewSelect>>", self.row_clicked)
+        self.show_all()
 
-    def show_message(self, text):
-        self.message.config(text=text, foreground="black")
+    def show_pledges(self, pledges):
+        fill_table(self.table, [
+            (p["id"], p["donor"], p["campaign"], p["amount"], p["received"], p["balance"],
+             p["pledge_date"], p["status"])
+            for p in pledges
+        ])
 
-    def show_error(self, text):
-        self.message.config(text=text, foreground="red")
+    def show_all(self):
+        """Clear the boxes and show every pledge."""
+        self.donor.set("")
+        self.campaign.set("")
+        self.amount.set("")
+        self.show_pledges(database.get_pledges())
 
-    def show_rows(self, pledges):
-        """Empty the table and fill it with the given pledges."""
-        self.table.delete(*self.table.get_children())
-        for pledge in pledges:
-            self.table.insert(
-                "",
-                "end",
-                iid=pledge["id"],
-                values=(
-                    pledge["id"],
-                    pledge["donor"],
-                    pledge["campaign"],
-                    f"{pledge['amount']:,}",
-                    f"{pledge['received']:,}",
-                    f"{logic.get_balance(pledge):,}",
-                    pledge["pledge_date"],
-                    logic.get_status(pledge),
-                ),
-            )
+    def row_clicked(self, event):
+        """Copy the clicked pledge into the boxes, ready to change."""
+        if self.table.selection():
+            pledge = database.get_pledge(get_selected_id(self.table))
+            self.donor.set(pledge["donor"])
+            self.campaign.set(pledge["campaign"])
+            self.amount.set(pledge["amount"])
 
-    def fill_form(self, donor="", campaign="", amount=""):
-        """Put values in the three boxes. With no values, this clears them."""
-        boxes = (self.donor_entry, self.campaign_box, self.amount_entry)
-        for box, value in zip(boxes, (donor, campaign, amount)):
-            box.delete(0, "end")
-            box.insert(0, value)
-
-    def read_form(self):
-        return self.donor_entry.get(), self.campaign_box.get(), self.amount_entry.get()
-
-    def selected_id(self):
-        """Return the ID of the selected row, or None if no row is selected."""
-        selection = self.table.selection()
-        return int(selection[0]) if selection else None
-
-    def refresh(self):
-        self.fill_form()
-        self.campaign_box["values"] = database.get_campaigns()
-        self.show_rows(database.get_all_pledges())
-
-    # Each method below runs when the user clicks a button or a table row.
-
-    def row_selected(self, event):
-        pledge_id = self.selected_id()
-        if pledge_id is not None:
-            pledge = database.get_pledge(pledge_id)
-            self.fill_form(pledge["donor"], pledge["campaign"], pledge["amount"])
-
-    def add_clicked(self):
+    def add(self):
         try:
-            pledge_id = logic.save_pledge(*self.read_form())
+            logic.add_pledge(self.donor.get(), self.campaign.get(), self.amount.get())
+            self.show_all()
+            messagebox.showinfo("Saved", "The pledge is saved.")
         except ValueError as error:
-            self.show_error(error)
-            return
-        self.refresh()
-        self.show_message(f"Pledge {pledge_id} saved.")
+            messagebox.showerror("Not saved", error)
 
-    def find_clicked(self):
-        donor = self.donor_entry.get().strip()
-        if donor == "":
-            self.show_error("Type a donor name first. To see every pledge, click Show all.")
-            return
-        pledges = database.find_pledges(donor)
-        self.show_rows(pledges)
-        self.show_message(f"Pledges found for '{donor}': {len(pledges)}")
+    def find(self):
+        if self.donor.get().strip() == "":
+            messagebox.showerror("Find donor", "Type a donor name first.")
+        else:
+            self.show_pledges(database.get_pledges(self.donor.get().strip()))
 
-    def show_all_clicked(self):
-        self.refresh()
-        self.show_message("")
-
-    def edit_clicked(self):
-        pledge_id = self.selected_id()
-        if pledge_id is None:
-            self.show_error("Select a pledge in the table first.")
-            return
+    def change(self):
         try:
-            logic.change_pledge(pledge_id, *self.read_form())
+            pledge_id = get_selected_id(self.table)
+            logic.change_pledge(pledge_id, self.donor.get(), self.campaign.get(), self.amount.get())
+            self.show_all()
+            messagebox.showinfo("Saved", "The changes are saved.")
         except ValueError as error:
-            self.show_error(error)
-            return
-        self.refresh()
-        self.show_message(f"Pledge {pledge_id} updated.")
+            messagebox.showerror("Not saved", error)
 
-    def cancel_clicked(self):
-        pledge_id = self.selected_id()
-        if pledge_id is None:
-            self.show_error("Select a pledge in the table first.")
-            return
-        if messagebox.askyesno("Cancel pledge", f"Cancel pledge {pledge_id}?"):
-            try:
+    def cancel(self):
+        try:
+            pledge_id = get_selected_id(self.table)
+            if messagebox.askyesno("Cancel pledge", "Cancel this pledge?"):
                 logic.cancel_pledge(pledge_id)
-            except ValueError as error:
-                self.show_error(error)
-                return
-            self.refresh()
-            self.show_message(f"Pledge {pledge_id} cancelled.")
-
-    def reactivate_clicked(self):
-        pledge_id = self.selected_id()
-        if pledge_id is None:
-            self.show_error("Select a pledge in the table first.")
-            return
-        try:
-            logic.reactivate_pledge(pledge_id)
+                self.show_all()
         except ValueError as error:
-            self.show_error(error)
-            return
-        self.refresh()
-        self.show_message(f"Pledge {pledge_id} is active again.")
+            messagebox.showerror("Not cancelled", error)
+
+    def reactivate(self):
+        try:
+            database.set_pledge_status(get_selected_id(self.table), "Active")
+            self.show_all()
+        except ValueError as error:
+            messagebox.showerror("Not reactivated", error)

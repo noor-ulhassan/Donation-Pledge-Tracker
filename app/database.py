@@ -1,140 +1,83 @@
-"""Saving and reading pledges and payments in a SQLite file (T2)."""
+"""Saves and reads records in a SQLite file."""
 
 import os
 import sqlite3
-from pathlib import Path
 
-# The user's own folder, because an installed app may not write to its program folder.
-DATABASE_FILE = Path(os.environ["LOCALAPPDATA"]) / "DonationPledgeTracker" / "pledges.db"
+FOLDER = os.path.join(os.environ["LOCALAPPDATA"], "DonationPledgeTracker")
+DATABASE_FILE = os.path.join(FOLDER, "pledges.db")
 
 
-def connect():
-    """Open the database file. SQLite creates the file if it does not exist."""
-    DATABASE_FILE.parent.mkdir(parents=True, exist_ok=True)
+def run(sql, values=()):
+    """Run one SQL command, save any change, and return the rows as dictionaries."""
     connection = sqlite3.connect(DATABASE_FILE)
-    connection.row_factory = sqlite3.Row  # lets us write pledge["donor"] instead of pledge[1]
-    return connection
-
-
-def change_data(sql, values=()):
-    """Run a command that changes data, save it, and return the ID of a newly added row."""
-    connection = connect()
-    try:
-        cursor = connection.execute(sql, values)
-        connection.commit()
-        return cursor.lastrowid
-    finally:
-        connection.close()
-
-
-def read_data(sql, values=()):
-    """Run a SELECT command and return all matching rows."""
-    connection = connect()
-    try:
-        return connection.execute(sql, values).fetchall()
-    finally:
-        connection.close()
+    connection.row_factory = sqlite3.Row
+    rows = connection.execute(sql, values).fetchall()
+    connection.commit()
+    connection.close()
+    return [dict(row) for row in rows]
 
 
 def create_tables():
-    change_data(
-        """
-        CREATE TABLE IF NOT EXISTS pledges (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            donor TEXT NOT NULL,
-            campaign TEXT NOT NULL,
-            amount INTEGER NOT NULL,
-            pledge_date TEXT NOT NULL,
-            status TEXT NOT NULL
-        )
-        """
-    )
-    change_data(
-        """
-        CREATE TABLE IF NOT EXISTS payments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            pledge_id INTEGER NOT NULL REFERENCES pledges (id),
-            amount INTEGER NOT NULL,
-            payment_date TEXT NOT NULL,
-            status TEXT NOT NULL
-        )
-        """
-    )
+    os.makedirs(FOLDER, exist_ok=True)
+    run("""CREATE TABLE IF NOT EXISTS pledges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        donor TEXT, campaign TEXT, amount INTEGER, pledge_date TEXT, status TEXT)""")
+    run("""CREATE TABLE IF NOT EXISTS payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pledge_id INTEGER, amount INTEGER, payment_date TEXT, status TEXT)""")
 
 
-# Pledges. "received" is added up from the accepted payments each time,
-# so it can never disagree with the payments table.
-
-SELECT_PLEDGES = """
-    SELECT pledges.*, COALESCE(SUM(payments.amount), 0) AS received
-    FROM pledges
-    LEFT JOIN payments ON payments.pledge_id = pledges.id AND payments.status = 'Accepted'
-"""
+# Pledges
 
 
 def add_pledge(donor, campaign, amount, pledge_date):
-    """Save a new active pledge and return its ID."""
-    return change_data(
-        "INSERT INTO pledges (donor, campaign, amount, pledge_date, status) VALUES (?, ?, ?, ?, ?)",
-        (donor, campaign, amount, pledge_date, "Active"),
-    )
+    run("INSERT INTO pledges (donor, campaign, amount, pledge_date, status) VALUES (?, ?, ?, ?, 'Active')",
+        (donor, campaign, amount, pledge_date))
 
 
-def get_all_pledges():
-    return read_data(SELECT_PLEDGES + "GROUP BY pledges.id ORDER BY pledges.id")
+def get_pledges(donor=""):
+    """Return pledges whose donor name contains the text. With no text, return all."""
+    pledges = run("SELECT * FROM pledges WHERE donor LIKE ?", (f"%{donor}%",))
+    for pledge in pledges:
+        pledge["received"] = get_received(pledge["id"])
+        pledge["balance"] = pledge["amount"] - pledge["received"]
+    return pledges
 
 
 def get_pledge(pledge_id):
-    """Return one pledge, or None if the ID does not exist."""
-    rows = read_data(SELECT_PLEDGES + "WHERE pledges.id = ? GROUP BY pledges.id", (pledge_id,))
-    return rows[0] if rows else None
-
-
-def find_pledges(donor):
-    """Return pledges whose donor name contains the given text."""
-    return read_data(
-        SELECT_PLEDGES + "WHERE donor LIKE ? GROUP BY pledges.id ORDER BY pledges.id", (f"%{donor}%",)
-    )
-
-
-def get_campaigns():
-    """Return each campaign name once."""
-    return [row["campaign"] for row in read_data("SELECT DISTINCT campaign FROM pledges ORDER BY campaign")]
+    for pledge in get_pledges():
+        if pledge["id"] == pledge_id:
+            return pledge
 
 
 def update_pledge(pledge_id, donor, campaign, amount):
-    change_data(
-        "UPDATE pledges SET donor = ?, campaign = ?, amount = ? WHERE id = ?",
-        (donor, campaign, amount, pledge_id),
-    )
+    run("UPDATE pledges SET donor = ?, campaign = ?, amount = ? WHERE id = ?",
+        (donor, campaign, amount, pledge_id))
 
 
 def set_pledge_status(pledge_id, status):
-    """Set "Active" or "Cancelled". The record stays, so its history is not lost."""
-    change_data("UPDATE pledges SET status = ? WHERE id = ?", (status, pledge_id))
+    run("UPDATE pledges SET status = ? WHERE id = ?", (status, pledge_id))
 
 
-# Payments. The status is "Accepted", "For review" or "Cancelled".
+# Payments
 
 
 def add_payment(pledge_id, amount, payment_date, status):
-    """Save a new payment and return its ID."""
-    return change_data(
-        "INSERT INTO payments (pledge_id, amount, payment_date, status) VALUES (?, ?, ?, ?)",
-        (pledge_id, amount, payment_date, status),
-    )
+    run("INSERT INTO payments (pledge_id, amount, payment_date, status) VALUES (?, ?, ?, ?)",
+        (pledge_id, amount, payment_date, status))
 
 
-def get_all_payments():
-    """Return every payment, newest first, with its donor and campaign."""
-    return read_data(
-        """
-        SELECT payments.*, pledges.donor, pledges.campaign
-        FROM payments JOIN pledges ON pledges.id = payments.pledge_id
-        ORDER BY payments.id DESC
-        """
-    )
+def get_payments():
+    """Return every payment with its donor and campaign, newest first."""
+    return run("""SELECT payments.*, donor, campaign FROM payments
+        JOIN pledges ON pledges.id = payments.pledge_id ORDER BY payments.id DESC""")
+
+
+def get_received(pledge_id):
+    """Add up the accepted payments of one pledge."""
+    payments = run("SELECT amount FROM payments WHERE pledge_id = ? AND status = 'Accepted'", (pledge_id,))
+    return sum(payment["amount"] for payment in payments)
 
 
 def cancel_payment(payment_id):
-    change_data("UPDATE payments SET status = 'Cancelled' WHERE id = ?", (payment_id,))
+    run("UPDATE payments SET status = 'Cancelled' WHERE id = ?", (payment_id,))
