@@ -1,8 +1,9 @@
 """The main window: a menu that switches between the three screens (T1)."""
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
+import files
 from payment_screen import PaymentScreen
 from pledges_screen import PledgesScreen
 from reports_screen import ReportsScreen
@@ -22,6 +23,7 @@ class MainWindow(tk.Tk):
         ttk.Button(menu, text="Pledges", command=self.show_pledges).pack(side="left", padx=5)
         ttk.Button(menu, text="Record payment", command=self.show_payment).pack(side="left", padx=5)
         ttk.Button(menu, text="Reports", command=self.show_reports).pack(side="left", padx=5)
+        ttk.Button(menu, text="Load sample data", command=self.load_sample_clicked).pack(side="right", padx=5)
 
         self.screen = None
         self.show_pledges()
@@ -41,3 +43,11 @@ class MainWindow(tk.Tk):
 
     def show_reports(self):
         self.show_screen(ReportsScreen(self))
+
+    def load_sample_clicked(self):
+        try:
+            files.load_sample_data()
+        except ValueError as error:
+            messagebox.showerror("Load sample data", error)
+            return
+        self.show_pledges()
