@@ -46,8 +46,29 @@ def save_pledge(donor, campaign, amount_text):
 
 
 def change_pledge(pledge_id, donor, campaign, amount_text):
+    """Check and save changes to a pledge."""
+    pledge = database.get_pledge(pledge_id)
+    if pledge["status"] == "Cancelled":
+        raise ValueError("This pledge is cancelled. Reactivate it before changing it.")
     donor, campaign, amount = check_pledge(donor, campaign, amount_text)
+    if amount < pledge["received"]:
+        raise ValueError(f"Rs {pledge['received']:,} is already received, so the amount cannot be less.")
     database.update_pledge(pledge_id, donor, campaign, amount)
+
+
+def cancel_pledge(pledge_id):
+    pledge = database.get_pledge(pledge_id)
+    if pledge["status"] == "Cancelled":
+        raise ValueError("This pledge is already cancelled.")
+    if pledge["received"] > 0:
+        raise ValueError("This pledge has accepted payments. Cancel those payments first.")
+    database.set_pledge_status(pledge_id, "Cancelled")
+
+
+def reactivate_pledge(pledge_id):
+    if database.get_pledge(pledge_id)["status"] != "Cancelled":
+        raise ValueError("Only a cancelled pledge can be reactivated.")
+    database.set_pledge_status(pledge_id, "Active")
 
 
 def get_balance(pledge):

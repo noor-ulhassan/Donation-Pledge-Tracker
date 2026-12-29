@@ -46,6 +46,7 @@ class PledgesScreen(ttk.Frame):
         ttk.Button(buttons, text="Show all", command=self.show_all_clicked).pack(side="left", padx=5)
         ttk.Button(buttons, text="Save changes", command=self.edit_clicked).pack(side="left", padx=5)
         ttk.Button(buttons, text="Cancel pledge", command=self.cancel_clicked).pack(side="left", padx=5)
+        ttk.Button(buttons, text="Reactivate", command=self.reactivate_clicked).pack(side="left", padx=5)
 
     def build_table(self):
         headings = {
@@ -161,6 +162,23 @@ class PledgesScreen(ttk.Frame):
             self.show_error("Select a pledge in the table first.")
             return
         if messagebox.askyesno("Cancel pledge", f"Cancel pledge {pledge_id}?"):
-            database.set_pledge_status(pledge_id, "Cancelled")
+            try:
+                logic.cancel_pledge(pledge_id)
+            except ValueError as error:
+                self.show_error(error)
+                return
             self.refresh()
             self.show_message(f"Pledge {pledge_id} cancelled.")
+
+    def reactivate_clicked(self):
+        pledge_id = self.selected_id()
+        if pledge_id is None:
+            self.show_error("Select a pledge in the table first.")
+            return
+        try:
+            logic.reactivate_pledge(pledge_id)
+        except ValueError as error:
+            self.show_error(error)
+            return
+        self.refresh()
+        self.show_message(f"Pledge {pledge_id} is active again.")
