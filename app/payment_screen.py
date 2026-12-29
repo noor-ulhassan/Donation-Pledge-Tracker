@@ -84,7 +84,7 @@ class PaymentScreen(ttk.Frame):
         pledge = database.get_pledge(self.selected_pledge_id())
         self.pledge_details.config(
             text=f"Promised Rs {pledge['amount']:,}, received Rs {pledge['received']:,}, "
-            f"balance Rs {logic.get_balance(pledge):,} ({pledge['status']})"
+            f"balance Rs {logic.get_balance(pledge):,} ({logic.get_status(pledge)})"
         )
 
     def show_payments(self):

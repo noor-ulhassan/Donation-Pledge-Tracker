@@ -14,8 +14,8 @@ class MainWindow(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Donation Pledge Tracker")
-        self.geometry("800x500")
-        self.minsize(700, 400)
+        self.geometry("900x620")
+        self.minsize(850, 560)
 
         menu = ttk.Frame(self, padding=10)
         menu.pack(fill="x")

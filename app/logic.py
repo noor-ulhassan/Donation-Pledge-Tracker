@@ -54,6 +54,13 @@ def get_balance(pledge):
     return pledge["amount"] - pledge["received"]
 
 
+def get_status(pledge):
+    """Return the status to show. A fully paid pledge is shown as Completed."""
+    if pledge["status"] == "Active" and get_balance(pledge) == 0:
+        return "Completed"
+    return pledge["status"]
+
+
 def record_payment(pledge_id, amount_text):
     """Match a payment to a pledge, save it, and return the text to show the user."""
     if pledge_id is None:

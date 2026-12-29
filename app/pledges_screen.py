@@ -53,13 +53,15 @@ class PledgesScreen(ttk.Frame):
             "donor": "Donor",
             "campaign": "Campaign",
             "amount": "Promised (Rs)",
+            "received": "Received (Rs)",
+            "balance": "Balance (Rs)",
             "date": "Date",
             "status": "Status",
         }
         self.table = ttk.Treeview(self, columns=list(headings), show="headings", selectmode="browse")
         for column, heading in headings.items():
             self.table.heading(column, text=heading, anchor="w")
-            self.table.column(column, width=110)
+            self.table.column(column, width=105)
         self.table.column("id", width=50, stretch=False)
         self.table.bind("<<TreeviewSelect>>", self.row_selected)
         self.table.pack(fill="both", expand=True, pady=(5, 0))
@@ -83,8 +85,10 @@ class PledgesScreen(ttk.Frame):
                     pledge["donor"],
                     pledge["campaign"],
                     f"{pledge['amount']:,}",
+                    f"{pledge['received']:,}",
+                    f"{logic.get_balance(pledge):,}",
                     pledge["pledge_date"],
-                    pledge["status"],
+                    logic.get_status(pledge),
                 ),
             )
 
