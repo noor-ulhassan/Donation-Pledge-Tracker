@@ -1,16 +1,12 @@
 """Starts the Donation Pledge Tracker."""
 
-import tkinter as tk
+import database
+from ui import MainWindow
 
 
 def main():
-    window = tk.Tk()
-    window.title("Donation Pledge Tracker")
-    window.geometry("800x500")
-
-    welcome = tk.Label(window, text="Welcome to Donation Pledge Tracker", font=("Segoe UI", 16))
-    welcome.pack(pady=40)
-
+    database.create_tables()
+    window = MainWindow()
     window.mainloop()
 
 
