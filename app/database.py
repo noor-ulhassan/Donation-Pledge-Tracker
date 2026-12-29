@@ -55,8 +55,8 @@ def update_pledge(pledge_id, donor, campaign, amount):
         (donor, campaign, amount, pledge_id))
 
 
-def set_pledge_status(pledge_id, status):
-    run("UPDATE pledges SET status = ? WHERE id = ?", (status, pledge_id))
+def cancel_pledge(pledge_id):
+    run("UPDATE pledges SET status = 'Cancelled' WHERE id = ?", (pledge_id,))
 
 
 # Payments

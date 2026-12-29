@@ -43,7 +43,7 @@ def change_pledge(pledge_id, donor, campaign, amount_text):
 def cancel_pledge(pledge_id):
     if database.get_received(pledge_id) > 0:
         raise ValueError("This pledge has payments. Cancel its payments first.")
-    database.set_pledge_status(pledge_id, "Cancelled")
+    database.cancel_pledge(pledge_id)
 
 
 def record_payment(pledge_id, amount_text):

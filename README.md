@@ -34,4 +34,3 @@ The setup file is saved in `dist`.
 - `tests` - automatic tests
 - `installer` - build scripts
 - `docs` - proposal, report, test table and slides
-- `practice` - small learning examples, not part of the app

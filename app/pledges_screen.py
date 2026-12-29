@@ -1,4 +1,4 @@
-"""The Pledges screen: add, find, change, cancel and reactivate pledges."""
+"""The Pledges screen: add, find, change and cancel pledges."""
 
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -31,7 +31,6 @@ class PledgesScreen(ttk.Frame):
         ttk.Button(buttons, text="Show all", command=self.show_all).pack(side="left")
         ttk.Button(buttons, text="Save changes", command=self.change).pack(side="left")
         ttk.Button(buttons, text="Cancel pledge", command=self.cancel).pack(side="left")
-        ttk.Button(buttons, text="Reactivate", command=self.reactivate).pack(side="left")
 
         self.table = make_table(
             self, ["ID", "Donor", "Campaign", "Promised", "Received", "Balance", "Date", "Status"]
@@ -87,15 +86,8 @@ class PledgesScreen(ttk.Frame):
     def cancel(self):
         try:
             pledge_id = get_selected_id(self.table)
-            if messagebox.askyesno("Cancel pledge", "Cancel this pledge?"):
+            if messagebox.askyesno("Cancel pledge", "Cancel this pledge? This cannot be undone."):
                 logic.cancel_pledge(pledge_id)
                 self.show_all()
         except ValueError as error:
             messagebox.showerror("Not cancelled", error)
-
-    def reactivate(self):
-        try:
-            database.set_pledge_status(get_selected_id(self.table), "Active")
-            self.show_all()
-        except ValueError as error:
-            messagebox.showerror("Not reactivated", error)
