@@ -71,6 +71,7 @@ SELECT_PLEDGES = """
     LEFT JOIN payments ON payments.pledge_id = pledges.id AND payments.status = 'Accepted'
 """
 
+
 def add_pledge(donor, campaign, amount, pledge_date):
     """Save a new active pledge and return its ID."""
     return change_data(

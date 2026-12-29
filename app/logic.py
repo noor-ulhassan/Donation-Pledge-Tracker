@@ -48,3 +48,36 @@ def save_pledge(donor, campaign, amount_text):
 def change_pledge(pledge_id, donor, campaign, amount_text):
     donor, campaign, amount = check_pledge(donor, campaign, amount_text)
     database.update_pledge(pledge_id, donor, campaign, amount)
+
+
+def get_balance(pledge):
+    return pledge["amount"] - pledge["received"]
+
+
+def record_payment(pledge_id, amount_text):
+    """Match a payment to a pledge, save it, and return the text to show the user."""
+    if pledge_id is None:
+        raise ValueError("Choose a pledge first.")
+    pledge = database.get_pledge(pledge_id)
+
+    # Rule 1: a cancelled pledge cannot take payments.
+    if pledge["status"] == "Cancelled":
+        raise ValueError("This pledge is cancelled, so it cannot take payments.")
+
+    amount = check_amount(amount_text)
+    balance = get_balance(pledge)
+    today = date.today().isoformat()
+
+    # Rule 2: a payment above the balance is kept for review and not counted as received.
+    if amount > balance:
+        database.add_payment(pledge_id, amount, today, "For review")
+        return (
+            f"Flagged for review: Rs {amount:,} is above the balance of Rs {balance:,}. "
+            "The balance has not changed."
+        )
+
+    payment_id = database.add_payment(pledge_id, amount, today, "Accepted")
+    return (
+        f"Receipt {payment_id}: {pledge['donor']} paid Rs {amount:,} for {pledge['campaign']}. "
+        f"Balance left: Rs {balance - amount:,}."
+    )
