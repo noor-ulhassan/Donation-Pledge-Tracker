@@ -157,6 +157,6 @@ class PledgesScreen(ttk.Frame):
             self.show_error("Select a pledge in the table first.")
             return
         if messagebox.askyesno("Cancel pledge", f"Cancel pledge {pledge_id}?"):
-            database.cancel_pledge(pledge_id)
+            database.set_pledge_status(pledge_id, "Cancelled")
             self.refresh()
             self.show_message(f"Pledge {pledge_id} cancelled.")

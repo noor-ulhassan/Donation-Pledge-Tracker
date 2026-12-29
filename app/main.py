@@ -5,7 +5,7 @@ from ui import MainWindow
 
 
 def main():
-    database.create_table()
+    database.create_tables()
     window = MainWindow()
     window.mainloop()
 
