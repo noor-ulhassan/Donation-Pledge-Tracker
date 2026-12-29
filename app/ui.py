@@ -15,6 +15,7 @@ class MainWindow(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Donation Pledge Tracker")
+        self.iconbitmap(files.ICON_FILE)
         self.geometry("900x620")
         self.minsize(850, 560)
 
